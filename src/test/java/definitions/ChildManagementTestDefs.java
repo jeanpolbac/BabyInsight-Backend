@@ -126,7 +126,7 @@ public class ChildManagementTestDefs extends TestSetupDefs {
         logger.info("Scenario: Parent able to edit a child's details - Step: The parent edits the child's name");
         assertNotNull(createdChild);
         createdChild.setName(newName);
-        childService.updateChild(createdChild.getId(), createdChild);
+        childService.updateChild(createdChild.getId(), createdChild.getUser().getId(), createdChild);
         logger.info("Scenario 3 - Step 2: " + createdChild);
     }
 
@@ -138,7 +138,7 @@ public class ChildManagementTestDefs extends TestSetupDefs {
     @Then("the child's name should be updated to {string}")
     public void theChildSNameShouldBeUpdatedTo(String updatedName) {
         logger.info("Scenario: Parent able to edit a child's details - Step: The child's name is updated");
-        Child updatedChild = childService.getChildById(createdChild.getId()).orElse(null);
+        Child updatedChild = childService.getChildById(createdChild.getId(), createdChild.getUser().getId()).orElse(null);
         assertNotNull(updatedChild);
         assertEquals(updatedName, updatedChild.getName());
         logger.info("Scenario 3 - Step 3: " + createdChild);

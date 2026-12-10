@@ -1,6 +1,5 @@
 package com.example.babyinsightbackend.service;
 
-import com.example.babyinsightbackend.exception.InformationExistException;
 import com.example.babyinsightbackend.exception.InformationNotFoundException;
 import com.example.babyinsightbackend.models.Child;
 import com.example.babyinsightbackend.models.User;
@@ -70,13 +69,14 @@ public class ChildService {
     }
 
     /**
-     * Fetches a child by its ID.
+     * Fetches a child by its ID for a specific parent.
      *
      * @param childId The child's ID.
-     * @return An Optional containing the found child or empty if not found.
+     * @param userId  The parent's user ID.
+     * @return An Optional containing the found child or empty if not found for that parent.
      */
-    public Optional<Child> getChildById(Long childId) {
-        return childRepository.findById(childId);
+    public Optional<Child> getChildById(Long childId, Long userId) {
+        return Optional.ofNullable(childRepository.findByIdAndUserId(childId, userId));
     }
 
     /**
@@ -104,30 +104,40 @@ public class ChildService {
      * Updates the details of a specific child.
      *
      * @param childId      The ID of the child to be updated.
+     * @param userId       The parent's user ID.
      * @param updatedChild The child entity with updated details.
      * @return The updated child entity.
      */
-    public Child updateChild(Long childId, Child updatedChild) {
-        if (childRepository.existsById(childId)) {
-            updatedChild.setId(childId);
-            return childRepository.save(updatedChild);
-        } else {
+    public Child updateChild(Long childId, Long userId, Child updatedChild) {
+        Child child = childRepository.findByIdAndUserId(childId, userId);
+        if (child == null) {
             throw new InformationNotFoundException("Child not found with ID: " + childId);
         }
+        child.setName(updatedChild.getName());
+        child.setDateOfBirth(updatedChild.getDateOfBirth());
+        return childRepository.save(child);
     }
 
     /**
      * Deletes a child entity by its ID.
      *
      * @param childId The ID of the child to be deleted.
+     * @param userId  The parent's user ID.
      *
      */
-    public void deleteChild(Long childId) {
-        if (childRepository.existsById(childId)) {
-            childRepository.deleteById(childId);
-        } else {
-            throw new InformationExistException("Child not found with ID: " + childId);
+    @Transactional
+    public void deleteChild(Long childId, Long userId) {
+        Child child = childRepository.findByIdAndUserId(childId, userId);
+        if (child == null) {
+            throw new InformationNotFoundException("Child not found with ID: " + childId);
         }
+        // The parent's children collection cascades ALL (persist included) and is loaded
+        // eagerly, so the child has to leave it or the flush voids the delete.
+        User parent = child.getUser();
+        if (parent != null && parent.getChildren() != null) {
+            parent.getChildren().remove(child);
+        }
+        childRepository.delete(child);
     }
 
     /**

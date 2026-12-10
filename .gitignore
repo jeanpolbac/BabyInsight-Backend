@@ -48,7 +48,6 @@ target/
 !src/main/resources/application.properties
 !src/main/resources/application-*.properties
 
-
 # Relational databases
 
 *.h2.db
@@ -61,3 +60,5 @@ Thumbs.db
 ### VS Code ###
 .vscode/
 
+# Local configuration with secrets
+application-local.properties

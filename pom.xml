@@ -59,6 +59,13 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Yubico WebAuthn server core: WebAuthn/passkey ceremonies without Spring Security 6 -->
+		<dependency>
+			<groupId>com.yubico</groupId>
+			<artifactId>webauthn-server-core</artifactId>
+			<version>2.10.1</version>
+		</dependency>
+
 		<!-- Spring Boot Starter for Data JPA: Provides support for Java Persistence API -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

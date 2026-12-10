@@ -51,6 +51,7 @@ public class SecurityConfiguration {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.authorizeRequests().antMatchers("/auth/users", "/auth/users/login/", "/auth/users/register/").permitAll()
+                .antMatchers("/auth/passkey/login/begin", "/auth/passkey/login/finish").permitAll()
                 .antMatchers("/h2-console/**").permitAll()
                 .antMatchers("/hello/").permitAll()
                 .anyRequest().authenticated()

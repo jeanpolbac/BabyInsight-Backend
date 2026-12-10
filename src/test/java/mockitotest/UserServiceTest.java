@@ -44,6 +44,7 @@ private AuthenticationManager authenticationManager;
 
         // Mock the behavior of the userRepository
         when(userRepository.existsByEmailAddress(user.getEmailAddress())).thenReturn(false);
+        when(passwordEncoder.encode("password123")).thenReturn("encoded-password");
         when(userRepository.save(user)).thenReturn(user);
 
         userService.createUser(user);

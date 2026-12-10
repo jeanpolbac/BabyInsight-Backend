@@ -1,6 +1,7 @@
 package com.example.babyinsightbackend.controller;
 
 import com.example.babyinsightbackend.exception.InformationExistException;
+import com.example.babyinsightbackend.exception.InformationNotFoundException;
 import com.example.babyinsightbackend.models.Child;
 import com.example.babyinsightbackend.service.ChildService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,38 +65,46 @@ public class ChildController {
     /**
      * Retrieve a specific child for a specific parent.
      *
+     * @param userId  The ID of the parent.
      * @param childId The ID of the child.
      * @return The child details.
      */
     @GetMapping("/children/{childId}/")
-    public Optional<Child> getChildByParent( @PathVariable Long childId) {
-        return childService.getChildById(childId);
+    public ResponseEntity<Child> getChildByParent(@PathVariable Long userId, @PathVariable Long childId) {
+        Optional<Child> child = childService.getChildById(childId, userId);
+        return child.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
     /**
      * Update child details for a specific parent.
      *
+     * @param userId  The ID of the parent.
      * @param childId The ID of the child.
-     * @param child The child details to be updated.
+     * @param child   The child details to be updated.
      * @return The updated child.
      */
     @PutMapping("/children/{childId}/")
-    public Child updateChild(@PathVariable Long childId, @RequestBody Child child) {
-        return childService.updateChild(childId, child);
+    public ResponseEntity<?> updateChild(@PathVariable Long userId, @PathVariable Long childId, @RequestBody Child child) {
+        try {
+            return ResponseEntity.ok(childService.updateChild(childId, userId, child));
+        } catch (InformationNotFoundException e) {
+            return new ResponseEntity<>("Child not found with ID: " + childId, HttpStatus.NOT_FOUND);
+        }
     }
 
     /**
      * Delete a child for a specific parent.
      *
+     * @param userId  The ID of the parent.
      * @param childId The ID of the child.
      * @return A response indicating success or failure.
      */
     @DeleteMapping("/children/{childId}/")
-    public ResponseEntity<?> deleteChild(@PathVariable Long childId) {
+    public ResponseEntity<?> deleteChild(@PathVariable Long userId, @PathVariable Long childId) {
         try {
-            childService.deleteChild(childId);
+            childService.deleteChild(childId, userId);
             return ResponseEntity.ok().build();
-        } catch (InformationExistException e) {
+        } catch (InformationNotFoundException e) {
             return new ResponseEntity<>("Child not found with ID: " + childId, HttpStatus.NOT_FOUND);
         } catch (Exception e) {
             return new ResponseEntity<>("An unexpected error occurred: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);

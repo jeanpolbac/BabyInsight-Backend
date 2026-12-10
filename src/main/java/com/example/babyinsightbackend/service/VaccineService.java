@@ -187,7 +187,16 @@ public class VaccineService {
      * @return An Optional containing the found vaccine for the child or empty if not found.
      */
     public Optional<Vaccine> getChildVaccine(Long userId, Long childId, Long vaccineId) {
-        return null;
+        // The child has to belong to the user before anything about its vaccines is looked up
+        Child child = childRepository.findByIdAndUserId(childId, userId);
+
+        if (child == null) {
+            return Optional.empty();
+        }
+
+        // Only return the vaccine when it is actually administered to that child
+        return vaccineRepository.findById(vaccineId)
+                .filter(vaccine -> vaccine.getChild() != null && childId.equals(vaccine.getChild().getId()));
     }
 
 

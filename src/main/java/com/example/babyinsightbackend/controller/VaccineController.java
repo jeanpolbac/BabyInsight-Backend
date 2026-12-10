@@ -3,6 +3,7 @@ package com.example.babyinsightbackend.controller;
 import com.example.babyinsightbackend.models.Child;
 import com.example.babyinsightbackend.models.User;
 import com.example.babyinsightbackend.models.Vaccine;
+import com.example.babyinsightbackend.repository.ChildRepository;
 import com.example.babyinsightbackend.service.UserService;
 import com.example.babyinsightbackend.service.VaccineService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,17 +25,28 @@ public class VaccineController {
 
     private final UserService userService;
 
+    private final ChildRepository childRepository;
+
     @Autowired
-    public VaccineController(VaccineService vaccineService, UserService userService) {
+    public VaccineController(VaccineService vaccineService, UserService userService, ChildRepository childRepository) {
         this.vaccineService = vaccineService;
         this.userService = userService;
+        this.childRepository = childRepository;
     }
 
     // Endpoint to add a new vaccine
     @PostMapping
-    public Vaccine addVaccine(@RequestBody Vaccine vaccine) {
-        Child child = vaccine.getChild();
-        return vaccineService.addVaccine(vaccine, child);
+    public ResponseEntity<?> addVaccine(@RequestBody Vaccine vaccine) {
+        Long callerId = currentUserId();
+        Long childId = vaccine.getChild() == null ? null : vaccine.getChild().getId();
+
+        // The child in the body has to belong to the logged-in parent, otherwise the
+        // vaccine would land in somebody else's child.
+        if (callerId == null || childId == null || childRepository.findByIdAndUserId(childId, callerId) == null) {
+            return new ResponseEntity<>("Child not found with ID: " + childId, HttpStatus.NOT_FOUND);
+        }
+
+        return new ResponseEntity<>(vaccineService.addVaccine(vaccine, vaccine.getChild()), HttpStatus.OK);
     }
 
 
@@ -46,20 +58,93 @@ public class VaccineController {
 
     // Endpoint to retrieve a vaccine by ID
     @GetMapping("/{vaccineId}")
-    public Optional<Vaccine> getVaccineById(@PathVariable Long vaccineId) {
-        return vaccineService.getVaccineById(vaccineId);
+    public ResponseEntity<Vaccine> getVaccineById(@PathVariable Long vaccineId) {
+        return findCallersVaccine(vaccineId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     // Endpoint to update a vaccine
     @PutMapping("/{vaccineId}")
-    public Vaccine updateVaccine(@PathVariable Long vaccineId, @RequestBody Vaccine updatedVaccine) {
-        return vaccineService.updateVaccine(vaccineId, updatedVaccine);
+    public ResponseEntity<Vaccine> updateVaccine(@PathVariable Long vaccineId, @RequestBody Vaccine updatedVaccine) {
+        Optional<Vaccine> owned = findCallersVaccine(vaccineId);
+
+        if (!owned.isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        // Update the stored record in place: the child it hangs off is never taken from
+        // the body, so a vaccine cannot be moved to another parent's child.
+        Vaccine stored = owned.get();
+        if (updatedVaccine.getName() != null) {
+            stored.setName(updatedVaccine.getName());
+        }
+        if (updatedVaccine.getRecommendedAge() != 0) {
+            stored.setRecommendedAge(String.valueOf(updatedVaccine.getRecommendedAge()));
+        }
+        if (updatedVaccine.getDateAdministered() != null) {
+            stored.setDateAdministered(updatedVaccine.getDateAdministered());
+        }
+
+        return ResponseEntity.ok(vaccineService.updateVaccine(vaccineId, stored));
     }
 
     // Endpoint to delete a vaccine
     @DeleteMapping("/{vaccineId}")
-    public void deleteVaccine(@PathVariable Long vaccineId) {
+    public ResponseEntity<?> deleteVaccine(@PathVariable Long vaccineId) {
+        if (!findCallersVaccine(vaccineId).isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+
         vaccineService.deleteVaccine(vaccineId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Resolves the logged-in parent's ID.
+     *
+     * @return The caller's ID, or null when the caller cannot be identified.
+     */
+    private Long currentUserId() {
+        try {
+            User caller = userService.getCurrentLoggedInUser();
+            return caller == null ? null : caller.getId();
+        } catch (Exception e) {
+            logger.warning("Could not resolve the logged in user: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Looks up a vaccine by ID and only returns it when the vaccine's child belongs to the caller.
+     *
+     * @param vaccineId The ID of the vaccine.
+     * @return The vaccine when the caller owns its child, otherwise an empty Optional.
+     */
+    private Optional<Vaccine> findCallersVaccine(Long vaccineId) {
+        Long callerId = currentUserId();
+
+        if (callerId == null) {
+            return Optional.empty();
+        }
+
+        Optional<Vaccine> vaccine = vaccineService.getVaccineById(vaccineId);
+
+        if (!vaccine.isPresent()) {
+            return Optional.empty();
+        }
+
+        Child child = vaccine.get().getChild();
+
+        if (child == null || child.getId() == null) {
+            return Optional.empty();
+        }
+
+        if (childRepository.findByIdAndUserId(child.getId(), callerId) == null) {
+            return Optional.empty();
+        }
+
+        return vaccine;
     }
 
     /**

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * ignored unless it matches the authenticated caller, so a parent can neither
  * read, rename, delete nor create children inside another parent's account.
  */
-@SpringBootTest(properties = "jwt-secret=0123456789abcdef0123456789abcdef0123456789abcdef")
+@SpringBootTest(properties = "jwt-secret=testkey0testkey0testkey0testkey0testkey0testkey0")
 @AutoConfigureMockMvc
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
